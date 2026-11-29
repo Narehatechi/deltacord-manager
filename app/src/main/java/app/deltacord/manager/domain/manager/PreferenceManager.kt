@@ -33,6 +33,9 @@ class PreferenceManager(context: Context) :
     /** Image picked by the user for the patched app icon. Used when the file exists. */
     val customIconFile: File = context.filesDir.resolve("custom_icon.png")
 
+    /** Your own text sound for the Manager's typing, if you picked one (kept only on this phone). */
+    val customTextSoundFile: File = context.filesDir.resolve(TEXT_SOUND_FILE)
+
     var debuggable by booleanPreference("debuggable", false)
 
     var mirror by enumPreference("mirror", Mirror.DEFAULT)
@@ -122,3 +125,6 @@ enum class InstallMethod(@StringRes val labelRes: Int) {
     DEFAULT(R.string.default_installer),
     SHIZUKU(R.string.shizuku_installer)
 }
+
+/** Where your own text sound is kept (see [PreferenceManager.customTextSoundFile]). */
+const val TEXT_SOUND_FILE = "text_sound.audio"

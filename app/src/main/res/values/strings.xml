@@ -141,6 +141,7 @@
     <string name="settings_custom_icon_pick">Choose image</string>
     <string name="settings_custom_icon_reset">Use Discord\'s logo</string>
     <string name="settings_custom_icon_failed">Couldn\'t read that image</string>
+    <string name="settings_text_sound_failed">Couldn\'t use that sound. Pick a short sound file, up to 2 MB.</string>
 
     <string name="settings_advanced">Advanced</string>
     <string name="settings_advanced_description">Modify downloading and installation</string>

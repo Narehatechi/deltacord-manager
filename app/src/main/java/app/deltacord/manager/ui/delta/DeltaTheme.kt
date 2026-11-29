@@ -78,10 +78,20 @@ private object Sounds {
             )
             .build()
             .also { p ->
-                ids[BlipKind.TEXT] = p.load(context, R.raw.blip, 1)
+                // Your own text sound if you picked one, else Deltacord's blip.
+                val mine = context.filesDir.resolve(app.deltacord.manager.domain.manager.TEXT_SOUND_FILE)
+                ids[BlipKind.TEXT] = if (mine.isFile) p.load(mine.path, 1) else p.load(context, R.raw.blip, 1)
                 ids[BlipKind.SELECT] = ids[BlipKind.TEXT]!!
                 ids[BlipKind.SAVE] = p.load(context, R.raw.save, 1)
             }
+
+    /** Loads the sounds again (after you pick or remove your own text sound). */
+    fun reload(context: Context) {
+        runCatching { pool?.release() }
+        pool = null
+        ids.clear()
+        init(context)
+    }
 
     fun play(kind: BlipKind) {
         val now = System.currentTimeMillis()
@@ -93,6 +103,9 @@ private object Sounds {
         pool?.play(id, 0.6f, 0.6f, 1, 0, rate)
     }
 }
+
+/** Loads the Manager's sounds again, e.g. after choosing a different text sound. */
+fun reloadSounds(context: Context) = Sounds.reload(context.applicationContext)
 
 /**
  * The Manager's look: black, white boxes, Determination, the SOUL. [sounds] says whether blips

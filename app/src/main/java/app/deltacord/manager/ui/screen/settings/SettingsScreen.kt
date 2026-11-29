@@ -32,7 +32,10 @@ import app.deltacord.manager.domain.manager.InstallMethod
 import app.deltacord.manager.domain.manager.Mirror
 import app.deltacord.manager.domain.manager.PreferenceManager
 import app.deltacord.manager.domain.manager.UpdateCheckerDuration
+import app.deltacord.manager.ui.delta.BlipKind
 import app.deltacord.manager.ui.delta.CycleOption
+import app.deltacord.manager.ui.delta.LocalBlip
+import app.deltacord.manager.ui.delta.reloadSounds
 import app.deltacord.manager.ui.delta.Delta
 import app.deltacord.manager.ui.delta.DeltaDialog
 import app.deltacord.manager.ui.delta.DeltaScreen
@@ -83,6 +86,7 @@ class SettingsScreen : Screen {
                 { prefs.sounds = it },
                 sub = "Text blips and menu sounds",
             )
+            TextSoundOptions(prefs)
             ToggleOption(
                 "Update the module by itself",
                 prefs.autoUpdateModule,
@@ -160,6 +164,51 @@ class SettingsScreen : Screen {
                 DeveloperOptions(prefs, installManager, changed)
             }
         }
+    }
+}
+
+/** Your own text sound for the Manager, or Deltacord's blip. Kept only on this phone. */
+@Composable
+private fun TextSoundOptions(prefs: PreferenceManager) {
+    val ctx = LocalContext.current
+    val blip = LocalBlip.current
+    var version by remember { mutableIntStateOf(0) }
+    val hasOwn = remember(version) { prefs.customTextSoundFile.isFile }
+    val picker = rememberLauncherForActivityResult(ActivityResultContracts.GetContent()) { uri ->
+        if (uri == null) return@rememberLauncherForActivityResult
+        try {
+            val bytes = ctx.contentResolver.openInputStream(uri)!!.use { input ->
+                val out = java.io.ByteArrayOutputStream()
+                val buffer = ByteArray(16 * 1024)
+                while (true) {
+                    val n = input.read(buffer)
+                    if (n < 0) break
+                    out.write(buffer, 0, n)
+                    if (out.size() > 2 * 1024 * 1024) throw IllegalArgumentException("too big")
+                }
+                out.toByteArray()
+            }
+            prefs.customTextSoundFile.writeBytes(bytes)
+            reloadSounds(ctx)
+            version++
+            // Give it a moment to load, then let you hear it.
+            android.os.Handler(android.os.Looper.getMainLooper()).postDelayed({ blip(BlipKind.TEXT) }, 300)
+        } catch (_: Throwable) {
+            ctx.showToast(R.string.settings_text_sound_failed)
+        }
+    }
+    MenuOption(
+        if (hasOwn) "CHANGE TEXT SOUND" else "USE MY TEXT SOUND",
+        { picker.launch("audio/*") },
+        style = DeltaType.body,
+        sub = if (hasOwn) "Your own sound for the Manager's text (only on this phone)" else "Pick a short sound for the Manager's text (up to 2 MB)",
+    )
+    if (hasOwn) {
+        MenuOption("USE DELTACORD'S BLIP", {
+            prefs.customTextSoundFile.delete()
+            reloadSounds(ctx)
+            version++
+        }, style = DeltaType.body)
     }
 }
 
