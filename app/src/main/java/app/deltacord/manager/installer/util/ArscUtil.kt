@@ -155,4 +155,20 @@ object ArscUtil {
 
         return value
     }
+
+    /**
+     * Every file a resource points to, in every configuration (like each density of an icon).
+     */
+    fun ResourceTableChunk.getResourceFileNames(resourceId: BinaryResourceIdentifier): List<String> {
+        val packageChunk = this.packages.find { it.id == resourceId.packageId() } ?: return emptyList()
+        return packageChunk.getTypeChunks(resourceId.typeId()).mapNotNull { typeChunk ->
+            try {
+                val entry = typeChunk.getEntry(resourceId.entryId()) ?: return@mapNotNull null
+                if (entry.isComplex || entry.value().type() != BinaryResourceValue.Type.STRING) return@mapNotNull null
+                this.stringPool.getString(entry.value().data())
+            } catch (_: Throwable) {
+                null
+            }
+        }.distinct()
+    }
 }

@@ -160,6 +160,18 @@ object AxmlUtil {
     }
 
     /**
+     * The resource a layer (`background`, `foreground` or `monochrome`) of an <adaptive-icon>
+     * points to, or null if it has no such layer.
+     */
+    fun readAdaptiveLayer(apk: File, resourcePath: String, layer: String): BinaryResourceIdentifier? = try {
+        val chunk = readAxml(apk, resourcePath).getMainAxmlChunk().getStartElementChunk(layer)
+        val value = chunk?.getAttribute("drawable")?.typedValue()
+        if (value?.type() == BinaryResourceValue.Type.REFERENCE) BinaryResourceIdentifier.create(value.data()) else null
+    } catch (_: Throwable) {
+        null
+    }
+
+    /**
      * From an APK, read the manifest's `icon` and `roundIcon` references to a resource.
      * This is then used to get the filename of the resource from `resources.arsc`.
      */
