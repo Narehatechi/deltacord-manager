@@ -12,13 +12,13 @@ import app.deltacord.manager.installer.step.StepRunner
 import app.deltacord.manager.installer.step.download.DownloadBaseStep
 import app.deltacord.manager.installer.utils.ArscUtil
 import app.deltacord.manager.installer.utils.ArscUtil.addColorResource
-import app.deltacord.manager.installer.utils.ArscUtil.addResource
 import app.deltacord.manager.utils.CustomIcon
 import com.google.devrel.gmscore.tools.apk.arsc.BinaryResourceIdentifier
 import com.google.devrel.gmscore.tools.apk.arsc.BinaryResourceValue
 import app.deltacord.manager.installer.utils.ArscUtil.getMainArscChunk
 import app.deltacord.manager.installer.utils.ArscUtil.getPackageChunk
 import app.deltacord.manager.installer.utils.ArscUtil.getResourceFileName
+import app.deltacord.manager.installer.utils.ArscUtil.getResourceFileNames
 import app.deltacord.manager.installer.utils.AxmlUtil
 import app.deltacord.manager.utils.DiscordVersion
 import org.koin.core.component.inject
@@ -51,19 +51,23 @@ class ReplaceIconStep : Step() {
         val colorArgb = CustomIcon.parseColor(preferences.iconColor) ?: BuildConfig.MODDED_APP_ICON
         val backgroundColor = arsc.getPackageChunk().addColorResource("brand", Color(colorArgb))
 
+        // Your picture goes over Discord's own icon pictures, in every size Discord has. The icon
+        // (and its monochrome layer for themed icons, which Discord 356 added) already points to
+        // them, so nothing new has to be added to Discord's resource table. Adding an entry there
+        // stopped working with Discord 356 and left a plain coloured icon.
         val customIcon = preferences.customIconFile.takeIf { it.exists() }
-        var foregroundIcon: BinaryResourceIdentifier? = null
+        val replacedPictures = mutableMapOf<String, ByteArray>()
         if (customIcon != null) {
-            runner.logger.i("Adding custom icon foreground ($CUSTOM_ICON_PATH)")
-            val pathIdx = arsc.getMainArscChunk().stringPool.addString(CUSTOM_ICON_PATH)
-            foregroundIcon = arsc.getPackageChunk().addResource(
-                typeName = "mipmap",
-                resourceName = "deltacord_custom_icon",
-                configurations = { it.toString().endsWith("dpi") }, // every density bucket except anydpi-v26
-                valueType = BinaryResourceValue.Type.STRING,
-                valueData = pathIdx,
-            )
+            val foreground = AxmlUtil.readAdaptiveLayer(baseApk, squareIconFile, "foreground")
+            val files = foreground?.let { arsc.getMainArscChunk().getResourceFileNames(it) }.orEmpty()
+                .filter { it.endsWith(".png") || it.endsWith(".webp") }
+            for (file in files) {
+                CustomIcon.scaled(customIcon, CustomIcon.sizeFor(file))?.let { replacedPictures[file] = it }
+            }
+            if (replacedPictures.isEmpty()) runner.logger.e("Couldn't find Discord's icon pictures; your picture isn't used")
+            else runner.logger.i("Putting your picture in ${replacedPictures.size} icon sizes: ${replacedPictures.keys.joinToString()}")
         }
+        val foregroundIcon: BinaryResourceIdentifier? = null
 
         val postfix = when (preferences.channel) {
             DiscordVersion.Type.BETA -> "beta"
@@ -89,13 +93,12 @@ class ReplaceIconStep : Step() {
 
         runner.logger.i("Writing and compiling resources.arsc")
         ZipWriter(baseApk, /* append = */ true).use {
-            if (customIcon != null) it.writeEntry(CUSTOM_ICON_PATH, customIcon.readBytes())
+            for ((path, bytes) in replacedPictures) {
+                it.deleteEntry(path)
+                it.writeEntry(path, bytes)
+            }
             it.deleteEntry("resources.arsc")
             it.writeEntry("resources.arsc", arsc.toByteArray())
         }
-    }
-
-    private companion object {
-        const val CUSTOM_ICON_PATH = "res/deltacord_custom_icon.png"
     }
 }

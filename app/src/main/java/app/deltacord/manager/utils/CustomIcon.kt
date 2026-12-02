@@ -44,6 +44,26 @@ object CustomIcon {
         out.recycle()
     }
 
+    /** The saved picture (432 px) resized to [size] px, as PNG bytes. */
+    fun scaled(file: File, size: Int): ByteArray? {
+        val source = BitmapFactory.decodeFile(file.path) ?: return null
+        val out = if (source.width == size && source.height == size) source else Bitmap.createScaledBitmap(source, size, size, true)
+        val bytes = java.io.ByteArrayOutputStream().also { out.compress(Bitmap.CompressFormat.PNG, 100, it) }.toByteArray()
+        if (out !== source) out.recycle()
+        source.recycle()
+        return bytes
+    }
+
+    /** An adaptive icon layer's size in px for a resource folder like mipmap-xxhdpi-v4. */
+    fun sizeFor(path: String): Int = when {
+        "xxxhdpi" in path -> 432
+        "xxhdpi" in path -> 324
+        "xhdpi" in path -> 216
+        "hdpi" in path -> 162
+        "mdpi" in path -> 108
+        else -> 432
+    }
+
     /** Parses a #RRGGBB / #AARRGGBB string, or returns null. */
     fun parseColor(hex: String): Int? = try {
         android.graphics.Color.parseColor(hex.trim().let { if (it.startsWith("#")) it else "#$it" })
