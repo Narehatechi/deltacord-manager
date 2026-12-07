@@ -1,3 +1,11 @@
+## [1.15.2](https://github.com/Narehatechi/deltacord-manager/compare/v1.15.1...v1.15.2) (2026-12-07)
+
+
+### Bug Fixes
+
+* pixel-art icon pictures stay sharp instead of turning into a blur ([08bd7f8](https://github.com/Narehatechi/deltacord-manager/commit/08bd7f82174db1bce1b249349c8ca855177f0fec))
+* your own icon picture shows on Discord 356 instead of a plain colour ([c1fed23](https://github.com/Narehatechi/deltacord-manager/commit/c1fed23d1453dba9a8406a92c7c34c2f405a5428))
+
 ## [1.15.1](https://github.com/Narehatechi/deltacord-manager/compare/v1.15.0...v1.15.1) (2026-11-24)
 
 
