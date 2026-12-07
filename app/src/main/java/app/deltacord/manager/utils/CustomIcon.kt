@@ -21,6 +21,33 @@ object CustomIcon {
     private const val SIZE = 432 // 108dp at xxxhdpi
     private const val VISIBLE = 288 // 72dp at xxxhdpi
 
+    /**
+     * Pictures this small (like a 32×32 sprite) are pixel art: they're blown up by whole numbers
+     * with no smoothing, so every pixel stays a sharp square instead of turning into a blur.
+     */
+    private const val PIXEL_ART_MAX = 160
+
+    /** The cropped picture at its own size, kept next to the icon file to redraw pixel art sharply. */
+    private fun sourceFile(icon: File) = File(icon.parentFile, icon.nameWithoutExtension + "-source.png")
+
+    /** Draws [square] into the middle (visible) part of a [size]×[size] icon layer. */
+    private fun layer(square: Bitmap, size: Int): Bitmap {
+        val visible = size * VISIBLE / SIZE
+        val side = square.width
+        val out = Bitmap.createBitmap(size, size, Bitmap.Config.ARGB_8888)
+        if (side <= PIXEL_ART_MAX) {
+            // Whole-number scale, no smoothing; any leftover space shows the background colour.
+            val scale = maxOf(1, visible / side)
+            val drawn = side * scale
+            val offset = (size - drawn) / 2
+            Canvas(out).drawBitmap(square, Rect(0, 0, side, side), Rect(offset, offset, offset + drawn, offset + drawn), Paint())
+        } else {
+            val offset = (size - visible) / 2
+            Canvas(out).drawBitmap(square, Rect(0, 0, side, side), Rect(offset, offset, offset + visible, offset + visible), Paint(Paint.FILTER_BITMAP_FLAG or Paint.ANTI_ALIAS_FLAG))
+        }
+        return out
+    }
+
     fun save(context: Context, uri: Uri, target: File) {
         val source = context.contentResolver.openInputStream(uri)?.use { BitmapFactory.decodeStream(it) }
             ?: error("Could not decode image")
@@ -32,20 +59,33 @@ object CustomIcon {
             (source.width - side) / 2 + side,
             (source.height - side) / 2 + side,
         )
-        val offset = (SIZE - VISIBLE) / 2
-        val dest = Rect(offset, offset, offset + VISIBLE, offset + VISIBLE)
-
-        val out = Bitmap.createBitmap(SIZE, SIZE, Bitmap.Config.ARGB_8888)
-        Canvas(out).drawBitmap(source, crop, dest, Paint(Paint.FILTER_BITMAP_FLAG or Paint.ANTI_ALIAS_FLAG))
-        source.recycle()
+        val square = Bitmap.createBitmap(source, crop.left, crop.top, side, side)
+        if (square !== source) source.recycle()
+        val out = layer(square, SIZE)
 
         target.parentFile?.mkdirs()
         target.outputStream().use { out.compress(Bitmap.CompressFormat.PNG, 100, it) }
         out.recycle()
+        sourceFile(target).outputStream().use { square.compress(Bitmap.CompressFormat.PNG, 100, it) }
+        square.recycle()
+    }
+
+    /** Removes the picture (and its copy kept for redrawing). */
+    fun remove(icon: File) {
+        icon.delete()
+        sourceFile(icon).delete()
     }
 
     /** The saved picture (432 px) resized to [size] px, as PNG bytes. */
     fun scaled(file: File, size: Int): ByteArray? {
+        // Redrawn from the picture itself when there is one, so pixel art stays sharp at every size.
+        BitmapFactory.decodeFile(sourceFile(file).path)?.let { square ->
+            val out = layer(square, size)
+            square.recycle()
+            val bytes = java.io.ByteArrayOutputStream().also { out.compress(Bitmap.CompressFormat.PNG, 100, it) }.toByteArray()
+            out.recycle()
+            return bytes
+        }
         val source = BitmapFactory.decodeFile(file.path) ?: return null
         val out = if (source.width == size && source.height == size) source else Bitmap.createScaledBitmap(source, size, size, true)
         val bytes = java.io.ByteArrayOutputStream().also { out.compress(Bitmap.CompressFormat.PNG, 100, it) }.toByteArray()
