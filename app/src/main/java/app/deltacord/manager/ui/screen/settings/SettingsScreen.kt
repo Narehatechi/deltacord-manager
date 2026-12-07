@@ -21,6 +21,7 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.FilterQuality
 import androidx.compose.ui.graphics.RectangleShape
 import androidx.compose.ui.graphics.asImageBitmap
 import androidx.compose.ui.platform.LocalContext
@@ -208,6 +209,8 @@ private fun IconOptions(prefs: PreferenceManager) {
             Image(
                 bitmap = preview,
                 contentDescription = null,
+                // Pixel art stays sharp in the preview too.
+                filterQuality = FilterQuality.None,
                 modifier = Modifier
                     .size(52.dp)
                     .background(Color(parsedColor ?: android.graphics.Color.BLACK))
@@ -216,7 +219,7 @@ private fun IconOptions(prefs: PreferenceManager) {
         }
     }
     if (hasCustomIcon) {
-        MenuOption("REMOVE PICTURE", { prefs.customIconFile.delete(); iconVersion++ }, style = DeltaType.body)
+        MenuOption("REMOVE PICTURE", { CustomIcon.remove(prefs.customIconFile); iconVersion++ }, style = DeltaType.body)
     }
 }
 
